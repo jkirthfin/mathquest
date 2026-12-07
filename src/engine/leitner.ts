@@ -23,15 +23,16 @@ export function weight(box: number): number {
 }
 
 /** Weak facts come up often, solid ones rarely. Never the same fact twice in a row. */
-export function pickNext(
-  candidates: Fact[],
+export function pickNextBy<T>(
+  candidates: T[],
   progress: Progress,
   lastKey: string | null,
+  keyOf: (item: T) => string,
   rng: Rng = Math.random,
-): Fact {
-  let pool = candidates.filter((f) => factKey(f.a, f.b) !== lastKey);
+): T {
+  let pool = candidates.filter((f) => keyOf(f) !== lastKey);
   if (pool.length === 0) pool = candidates;
-  const weights = pool.map((f) => weight(progress[factKey(f.a, f.b)]?.box ?? 0));
+  const weights = pool.map((f) => weight(progress[keyOf(f)]?.box ?? 0));
   const total = weights.reduce((s, w) => s + w, 0);
   let r = rng() * total;
   for (let i = 0; i < pool.length; i++) {
@@ -39,6 +40,15 @@ export function pickNext(
     if (r <= 0) return pool[i];
   }
   return pool[pool.length - 1];
+}
+
+export function pickNext(
+  candidates: Fact[],
+  progress: Progress,
+  lastKey: string | null,
+  rng: Rng = Math.random,
+): Fact {
+  return pickNextBy(candidates, progress, lastKey, (f) => factKey(f.a, f.b), rng);
 }
 
 export function isMastered(progress: Progress, key: string): boolean {

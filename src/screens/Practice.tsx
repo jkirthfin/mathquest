@@ -1,28 +1,54 @@
 import { useMemo, useState } from 'react';
-import { factKey, factsForTable, type Fact } from '../engine/facts';
-import { makeChoices, pickNext, tableMastery, update, type Progress } from '../engine/leitner';
+import { dividendOf, divisionMastery, divisionPool, divKey, makeDivisionChoices } from '../engine/division';
+import { factKey, factsForTable } from '../engine/facts';
+import { makeChoices, pickNext, pickNextBy, tableMastery, update, type Progress } from '../engine/leitner';
 import { TRICKS } from '../engine/tricks';
+
+export type Mode = 'mul' | 'div';
 
 interface Props {
   table: number;
+  mode: Mode;
   progress: Progress;
   setProgress: (fn: (p: Progress) => Progress) => void;
   onBack: () => void;
 }
 
 interface Question {
-  fact: Fact;
-  flip: boolean;
+  key: string;
+  sum: string; // "6 × 7" or "42 ÷ 7"
+  answer: number;
   choices: number[];
+  hint: string;
 }
 
 const ROUND = 10;
 
-export function Practice({ table, progress, setProgress, onBack }: Props) {
-  const facts = useMemo(() => factsForTable(table), [table]);
+export function Practice({ table, mode, progress, setProgress, onBack }: Props) {
+  const mulFacts = useMemo(() => factsForTable(table), [table]);
+  const divFacts = useMemo(() => divisionPool(table), [table]);
+
   const make = (last: string | null): Question => {
-    const fact = pickNext(facts, progress, last);
-    return { fact, flip: Math.random() < 0.5, choices: makeChoices(fact) };
+    if (mode === 'mul') {
+      const fact = pickNext(mulFacts, progress, last);
+      const [x, y] = Math.random() < 0.5 ? [fact.b, fact.a] : [fact.a, fact.b];
+      return {
+        key: factKey(fact.a, fact.b),
+        sum: `${x} × ${y}`,
+        answer: fact.a * fact.b,
+        choices: makeChoices(fact),
+        hint: `${TRICKS[table].emoji} ${TRICKS[table].title}: ${TRICKS[table].example}`,
+      };
+    }
+    const f = pickNextBy(divFacts, progress, last, divKey);
+    const dividend = dividendOf(f);
+    return {
+      key: divKey(f),
+      sum: `${dividend} ÷ ${f.divisor}`,
+      answer: f.quotient,
+      choices: makeDivisionChoices(f),
+      hint: `🔄 Think backwards: ${f.divisor} × ? = ${dividend}. It's ${f.divisor} × ${f.quotient} = ${dividend}.`,
+    };
   };
 
   const [q, setQ] = useState<Question>(() => make(null));
@@ -30,23 +56,22 @@ export function Practice({ table, progress, setProgress, onBack }: Props) {
   const [count, setCount] = useState(0);
   const [rightFirstTry, setRightFirstTry] = useState(0);
 
-  const key = factKey(q.fact.a, q.fact.b);
-  const answer = q.fact.a * q.fact.b;
   const done = count >= ROUND;
-  const m = tableMastery(table, progress);
+  const m = mode === 'mul' ? tableMastery(table, progress) : divisionMastery(table, progress);
+  const symbol = mode === 'mul' ? '×' : '÷';
 
   function choose(n: number) {
     if (picked !== null) return;
     setPicked(n);
-    const correct = n === answer;
+    const correct = n === q.answer;
     if (correct) setRightFirstTry((r) => r + 1);
-    setProgress((p) => update(p, key, correct));
+    setProgress((p) => update(p, q.key, correct));
   }
 
   function next() {
     setCount((c) => c + 1);
     setPicked(null);
-    setQ(make(key));
+    setQ(make(q.key));
   }
 
   if (done) {
@@ -58,7 +83,8 @@ export function Practice({ table, progress, setProgress, onBack }: Props) {
           {rightFirstTry} out of {ROUND} right!
         </h2>
         <p className="sub">
-          ×{table} facts mastered: {m.mastered}/{m.total}
+          {symbol}
+          {table} facts mastered: {m.mastered}/{m.total}
         </p>
         <button
           className="cta"
@@ -72,31 +98,28 @@ export function Practice({ table, progress, setProgress, onBack }: Props) {
           Play again
         </button>
         <button className="link" onClick={onBack}>
-          Back to the trick
+          Back to the world
         </button>
       </main>
     );
   }
 
-  const [x, y] = q.flip ? [q.fact.b, q.fact.a] : [q.fact.a, q.fact.b];
-  const wasWrong = picked !== null && picked !== answer;
+  const wasWrong = picked !== null && picked !== q.answer;
 
   return (
     <main className="screen center">
       <button className="link" onClick={onBack}>
-        ← Trick
+        ← Back
       </button>
       <div className="progress">
         {count + 1} / {ROUND}
       </div>
-      <h1 className="question">
-        {x} × {y} = ?
-      </h1>
+      <h1 className="question">{q.sum} = ?</h1>
       <div className="choices">
         {q.choices.map((c) => (
           <button
             key={c}
-            className={picked === null ? '' : c === answer ? 'right' : c === picked ? 'oops' : 'dim'}
+            className={picked === null ? '' : c === q.answer ? 'right' : c === picked ? 'oops' : 'dim'}
             onClick={() => choose(c)}
           >
             {c}
@@ -108,14 +131,12 @@ export function Practice({ table, progress, setProgress, onBack }: Props) {
           {wasWrong ? (
             <>
               <p>
-                Good try! {x} × {y} = <b>{answer}</b>. It will come back soon.
+                Good try! {q.sum} = <b>{q.answer}</b>. It will come back soon.
               </p>
-              <p className="hint">
-                {TRICKS[table].emoji} {TRICKS[table].title}: {TRICKS[table].example}
-              </p>
+              <p className="hint">{q.hint}</p>
             </>
           ) : (
-            <p>🎉 Yes! {answer}</p>
+            <p>🎉 Yes! {q.answer}</p>
           )}
           <button className="cta" onClick={next}>
             Next

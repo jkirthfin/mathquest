@@ -1,13 +1,15 @@
 import { useState } from 'react';
+import { factFamily } from '../engine/division';
 import { MAX_MULTIPLIER } from '../engine/facts';
 import { TRICKS } from '../engine/tricks';
+import type { Mode } from './Practice';
 
 const COLORS = ['#6c5ce7', '#00b894', '#fd79a8', '#fdcb6e'];
 
 interface Props {
   table: number;
   onBack: () => void;
-  onPractice: () => void;
+  onPractice: (mode: Mode) => void;
 }
 
 export function Explorer({ table, onBack, onPractice }: Props) {
@@ -61,9 +63,35 @@ export function Explorer({ table, onBack, onPractice }: Props) {
         <p className="example">{trick.example}</p>
       </section>
 
-      <button className="cta" onClick={onPractice}>
-        Let's play! 🎮
-      </button>
+      <section className="card family">
+        <h2>👪 Fact family</h2>
+        <p className="sub">
+          {groups}, {table} and {groups * table} always go together. Learn one, and you know all of these:
+        </p>
+        <div className="triangle" aria-hidden="true">
+          <span className="top">{groups * table}</span>
+          <span className="left">{groups}</span>
+          <span className="right">{table}</span>
+        </div>
+        <ul className="famlist">
+          {factFamily(groups, table).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className="example">
+          ➗ Division is multiplication backwards. To work out {groups * table} ÷ {table}, ask: {table} × ? ={' '}
+          {groups * table}
+        </p>
+      </section>
+
+      <div className="row two">
+        <button className="cta" onClick={() => onPractice('mul')}>
+          × Multiply 🎮
+        </button>
+        <button className="cta alt" onClick={() => onPractice('div')}>
+          ÷ Divide 🎮
+        </button>
+      </div>
     </main>
   );
 }

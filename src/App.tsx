@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { TABLES, TEACHING_ORDER } from './engine/facts';
+import { divisionMastery } from './engine/division';
 import { tableMastery, type Progress } from './engine/leitner';
 import { loadProgress, saveProgress } from './engine/storage';
 import { Explorer } from './screens/Explorer';
-import { Practice } from './screens/Practice';
+import { Practice, type Mode } from './screens/Practice';
 
-type Screen = { name: 'home' } | { name: 'explore'; table: number } | { name: 'practice'; table: number };
+type Screen =
+  | { name: 'home' }
+  | { name: 'explore'; table: number }
+  | { name: 'practice'; table: number; mode: Mode };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -20,7 +24,7 @@ export function App() {
       <Explorer
         table={screen.table}
         onBack={home}
-        onPractice={() => setScreen({ name: 'practice', table: screen.table })}
+        onPractice={(mode) => setScreen({ name: 'practice', table: screen.table, mode })}
       />
     );
   }
@@ -28,6 +32,7 @@ export function App() {
     return (
       <Practice
         table={screen.table}
+        mode={screen.mode}
         progress={progress}
         setProgress={setProgress}
         onBack={() => setScreen({ name: 'explore', table: screen.table })}
@@ -35,7 +40,10 @@ export function App() {
     );
   }
 
-  const totalMastered = TABLES.reduce((s, t) => s + tableMastery(t, progress).mastered, 0);
+  const totalMastered = TABLES.reduce(
+    (s, t) => s + tableMastery(t, progress).mastered + divisionMastery(t, progress).mastered,
+    0,
+  );
 
   return (
     <main className="screen">
@@ -46,6 +54,7 @@ export function App() {
       <div className="worlds">
         {TEACHING_ORDER.map((t) => {
           const m = tableMastery(t, progress);
+          const d = divisionMastery(t, progress);
           return (
             <button key={t} className="world" onClick={() => setScreen({ name: 'explore', table: t })}>
               <span className="big">×{t}</span>
@@ -53,7 +62,7 @@ export function App() {
                 <span style={{ width: `${(m.mastered / m.total) * 100}%` }} />
               </span>
               <span className="small">
-                {m.mastered}/{m.total} ⭐
+                × {m.mastered}/{m.total} ⭐ · ÷ {d.mastered}/{d.total} ⭐
               </span>
             </button>
           );
